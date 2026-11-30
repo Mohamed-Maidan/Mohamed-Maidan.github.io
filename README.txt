@@ -1,0 +1,1 @@
+Open index.html in a browser. For GitHub Pages, upload these four website files to the publishing root. The résumé is a printable HTML page. Original profile dates and claims are retained; verify before publishing.
