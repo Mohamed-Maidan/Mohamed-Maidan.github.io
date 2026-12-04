@@ -1,4 +1,29 @@
-/* Transparent, ambient motion layer; the existing page stylesheet remains untouched. */
-body{isolation:isolate}
-#tech-ambient{position:fixed;inset:0;width:100%;height:100%;z-index:-1;display:block;pointer-events:none;background:transparent}
-@media(prefers-reduced-motion:reduce){#tech-ambient{display:none}}
+
+body {
+    isolation: isolate;
+}
+
+#tech-ambient {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 10;
+    display: block;
+    pointer-events: none;
+    background: transparent;
+    mask-image: linear-gradient(
+        to right,
+        black,
+        rgba(0, 0, 0, 0.25) 35%,
+        rgba(0, 0, 0, 0.25) 65%,
+        black
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #tech-ambient {
+        display: none;
+    }
+}
+
