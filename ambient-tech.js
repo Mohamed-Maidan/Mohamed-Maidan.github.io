@@ -25,19 +25,18 @@
   }
 
   function updateBlockedAreas() {
-    if (!mobile()) { blocked = []; return; }
-    // Protect all real content, including the hero eyebrow and mobile menu.
+    // Protect readable content on every screen size; mobile keeps its existing padding.
     const selectors = [
       'header', 'footer', 'h1', 'h2', 'h3', 'h4', 'p', 'li',
       '.eyebrow', '.actions', '.social', '.stats', '.tags', '.method',
       '.hero figure', 'figure', 'figcaption', 'img', 'a', 'button',
       'input', 'select', 'textarea', 'label'
-    ].join(',');
+    ].concat(mobile() ? [] : ['article', 'table', 'pre', 'blockquote', '.contact .address']).join(',');
     const rects = [];
     document.querySelectorAll(selectors).forEach(el => {
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height || r.bottom < -8 || r.top > height + 8) return;
-      const pad = 7;
+      const pad = mobile() ? 7 : 20;
       const q = { left: Math.max(0, r.left - pad), top: Math.max(0, r.top - pad), right: Math.min(width, r.right + pad), bottom: Math.min(height, r.bottom + pad) };
       if (q.right > q.left && q.bottom > q.top) rects.push(q);
     });
@@ -138,7 +137,7 @@
   }
 
   function drawNode(node) {
-    if (mobile() && !pointIsClear(node.x, node.y, 5)) return;
+    if (!pointIsClear(node.x, node.y, mobile() ? 5 : 8)) return;
     const r = mobile() ? (node.terminal ? 2.8 : 1.6) : (node.terminal ? 4.2 : 2.4);
     ctx.beginPath(); ctx.arc(node.x, node.y, r, 0, Math.PI * 2);
     if (node.terminal) {
@@ -160,15 +159,15 @@
     while (index < path.segments.length - 1 && remaining > path.segments[index]) remaining -= path.segments[index++];
     const a = path.points[index], b = path.points[index + 1], fraction = remaining / (path.segments[index] || 1);
     const x = a[0] + (b[0] - a[0]) * fraction, y = a[1] + (b[1] - a[1]) * fraction;
-    const small = mobile(), radius = small ? 5 : 13;
+    const small = mobile(), radius = small ? 5 : 9;
     const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    glow.addColorStop(0, small ? 'rgba(0,102,255,.26)' : 'rgba(0,102,255,.55)');
+    glow.addColorStop(0, small ? 'rgba(0,102,255,.26)' : 'rgba(0,102,255,.38)');
     glow.addColorStop(1, 'rgba(0,102,255,0)');
     ctx.fillStyle = glow; ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
     ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.beginPath();
     ctx.moveTo(small ? -3 : -12, 0); ctx.lineTo(small ? 1.5 : 3, 0);
-    ctx.strokeStyle = small ? 'rgba(0,102,255,.65)' : 'rgba(0,102,255,.9)';
+    ctx.strokeStyle = small ? 'rgba(0,102,255,.65)' : 'rgba(0,102,255,.72)';
     ctx.lineWidth = small ? .9 : 2.1; ctx.lineCap = 'round'; ctx.stroke();
     ctx.beginPath(); ctx.arc(small ? 1.5 : 3, 0, small ? .8 : 1.6, 0, Math.PI * 2); ctx.fillStyle = '#0066FF'; ctx.fill(); ctx.restore();
   }
@@ -207,22 +206,25 @@
     if (ms - last < fpsGate) return;
     last = ms; const time = ms / 1000;
     ctx.clearRect(0, 0, width, height);
-    if (mobile()) { updateBlockedAreas(); placeMobileIcons(); }
+    updateBlockedAreas();
+    if (mobile()) placeMobileIcons();
     ctx.save();
+    // Keep dark circuitry visible in open spaces, but soften desktop motion.
+    if (!mobile()) ctx.globalAlpha = .76;
     circuits.forEach(path => drawCircuit(path, time));
     nodes.forEach(drawNode);
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
     labels.forEach(label => {
       const y = ((label.y - time * (mobile() ? 3 : 5) + height) % height + height) % height;
-      if (mobile() && !pointIsClear(label.x, y, 22)) return;
+      if (!pointIsClear(label.x, y, mobile() ? 22 : 36)) return;
       ctx.font = `${mobile() ? 10 : 16}px ui-monospace,SFMono-Regular,Menlo,monospace`;
       ctx.fillStyle = mobile() ? 'rgba(17,17,17,.38)' : (label.x > width * .28 && label.x < width * .72 ? 'rgba(17,17,17,.22)' : 'rgba(17,17,17,.48)');
       ctx.fillText(label.text, label.x, y);
     });
-    icons.forEach(icon => { if (!mobile() || pointIsClear(icon.x, icon.y, icon.size * .7)) drawIcon(icon, time); });
+    icons.forEach(icon => { if (pointIsClear(icon.x, icon.y, icon.size * .7)) drawIcon(icon, time); });
     ctx.restore();
     // Clear all pixels over protected regions, including pulse glows and icons.
-    if (mobile()) blocked.forEach(r => ctx.clearRect(r.left, r.top, r.right - r.left, r.bottom - r.top));
+    blocked.forEach(r => ctx.clearRect(r.left, r.top, r.right - r.left, r.bottom - r.top));
   }
 
   function sync() {
