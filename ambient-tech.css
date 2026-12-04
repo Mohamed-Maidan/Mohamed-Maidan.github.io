@@ -55,6 +55,32 @@ body>header,body>main,body>footer{position:relative;z-index:1}
 }
 
 #contact .button.primary {
+
+    /* FINAL CONTACT SECTION FIX */
+html body #contact {
+    background: #211e19 !important;
+    color: #ffffff !important;
+}
+
+html body #contact h2,
+html body #contact p,
+html body #contact .address,
+html body #contact .social a {
+    color: #ffffff !important;
+    background: transparent !important;
+    opacity: 1 !important;
+}
+
+html body #contact .eyebrow {
+    color: #dfc79b !important;
+    background: transparent !important;
+}
+
+html body #contact .button.primary {
+    background: #dfc79b !important;
+    color: #111111 !important;
+    border-color: #dfc79b !important;
+}
     background-color: #211e19;
     color: #ffffff !important;
     border-color: #211e19;
