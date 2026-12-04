@@ -1,4 +1,5 @@
-/* A transparent viewport-sized layer stays behind all site content as you scroll. */
+/* Transparent full-viewport animation stays above the paper background and below all UI. */
 body{isolation:isolate}
-#tech-ambient{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;display:block;pointer-events:none;background:transparent}
+#tech-ambient{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;display:block;pointer-events:none;background:transparent}
+body>header,body>main,body>footer{position:relative;z-index:1}
 @media(prefers-reduced-motion:reduce){#tech-ambient{display:none}}
