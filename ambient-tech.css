@@ -30,3 +30,32 @@ body>header,body>main,body>footer{position:relative;z-index:1}
         background-color: #faf7f0;
     }
 }
+
+/* Contact section readability fix */
+#contact {
+    background-color: #faf7f0;
+    color: #211e19;
+}
+
+#contact h2 {
+    color: #211e19 !important;
+}
+
+#contact .eyebrow {
+    color: #82652f !important;
+}
+
+#contact p,
+#contact .address {
+    color: #514b42 !important;
+}
+
+#contact .social a {
+    color: #211e19 !important;
+}
+
+#contact .button.primary {
+    background-color: #211e19;
+    color: #ffffff !important;
+    border-color: #211e19;
+}
