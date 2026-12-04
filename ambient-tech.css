@@ -1,17 +1,4 @@
-/* Decorative gold technology effects only. No layout changes. */
-#tech-ambient {
-  position: fixed !important;
-  inset: 0 !important;
-  width: 100vw !important;
-  height: 100vh !important;
-  z-index: 10 !important;
-  display: block;
-  pointer-events: none !important;
-  background: transparent !important;
-  opacity: 1 !important;
-  mask-image: none !important;
-  -webkit-mask-image: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  #tech-ambient { display: none !important; }
-}
+/* A transparent viewport-sized layer stays behind all site content as you scroll. */
+body{isolation:isolate}
+#tech-ambient{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;display:block;pointer-events:none;background:transparent}
+@media(prefers-reduced-motion:reduce){#tech-ambient{display:none}}
