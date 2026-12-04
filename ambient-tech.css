@@ -4,3 +4,29 @@ body{isolation:isolate}
 body>header,body>main,body>footer{position:relative;z-index:1}
 @media(max-width:768px){#tech-ambient{width:100%;height:100%;max-width:100%;left:0;right:0}}
 @media(prefers-reduced-motion:reduce){#tech-ambient{display:none}}
+
+/* Desktop readability protection */
+@media (min-width: 769px) {
+
+    #tech-ambient {
+        z-index: 0 !important;
+    }
+
+    body > main {
+        position: relative;
+        z-index: 1;
+    }
+
+    .hero .intro,
+    .about,
+    .stats,
+    .section h2,
+    .section h3,
+    .section .eyebrow,
+    .section p,
+    .section ul,
+    .section .tags,
+    .contact {
+        background-color: #faf7f0;
+    }
+}
