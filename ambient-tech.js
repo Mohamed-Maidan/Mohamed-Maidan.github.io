@@ -16,7 +16,7 @@
   const random = (a, b) => a + Math.random() * (b - a);
   const symbols = ['01', '10', '1010', '0xFF', '{ }', '</>', 'TCP/IP', 'SSH', 'λ', '↗'];
   const iconKinds = ['server', 'network', 'shield', 'laptop'];
-  let width = 0, height = 0, dpr = 1, circuits = [], nodes = [], labels = [], icons = [], blocked = [], raf = 0, last = 0, maskUpdate = 0;
+  let width = 0, height = 0, dpr = 1, circuits = [], nodes = [], labels = [], icons = [], blocked = [], raf = 0, last = 0;
   const mobile = () => mobileQuery.matches;
 
   function addCircuit(points, phase, speed, shade = 'black') {
@@ -24,43 +24,25 @@
     circuits.push({ points, segments, length: segments.reduce((sum, n) => sum + n, 0), phase, speed, shade });
   }
 
-  function mergeRects(rects) {
-    const result = [];
-    for (const source of rects) {
-      let r = { ...source }, changed = true;
-      while (changed) {
-        changed = false;
-        for (let i = result.length - 1; i >= 0; i--) {
-          const q = result[i];
-          if (r.left <= q.right && r.right >= q.left && r.top <= q.bottom && r.bottom >= q.top) {
-            r = { left: Math.min(r.left, q.left), top: Math.min(r.top, q.top), right: Math.max(r.right, q.right), bottom: Math.max(r.bottom, q.bottom) };
-            result.splice(i, 1); changed = true;
-          }
-        }
-      }
-      result.push(r);
-    }
-    return result;
-  }
-
   function updateBlockedAreas() {
     if (!mobile()) { blocked = []; return; }
-    // Use current viewport geometry so the clear areas follow text during scroll.
-    // Keep the existing desktop renderer and content layout entirely untouched.
+    // Protect all real content, including the hero eyebrow and mobile menu.
     const selectors = [
-      'header', 'footer', '.hero h1', '.hero .role', '.hero .lead', '.hero .actions', '.hero .social', '.hero figure',
-      '.stats', '.section h2', '.section h3', '.section p', '.section li', '.section .eyebrow', '.section .tags', '.method',
-      '.contact h2', '.contact p', '.contact .button', '.contact .social', '.contact .address', 'figcaption'
+      'header', 'footer', 'h1', 'h2', 'h3', 'h4', 'p', 'li',
+      '.eyebrow', '.actions', '.social', '.stats', '.tags', '.method',
+      '.hero figure', 'figure', 'figcaption', 'img', 'a', 'button',
+      'input', 'select', 'textarea', 'label'
     ].join(',');
     const rects = [];
     document.querySelectorAll(selectors).forEach(el => {
       const r = el.getBoundingClientRect();
-      if (r.width && r.height && r.bottom > 0 && r.top < height) {
-        const pad = 9;
-        rects.push({ left: Math.max(0, r.left - pad), top: Math.max(0, r.top - pad), right: Math.min(width, r.right + pad), bottom: Math.min(height, r.bottom + pad) });
-      }
+      if (!r.width || !r.height || r.bottom < -8 || r.top > height + 8) return;
+      const pad = 7;
+      const q = { left: Math.max(0, r.left - pad), top: Math.max(0, r.top - pad), right: Math.min(width, r.right + pad), bottom: Math.min(height, r.bottom + pad) };
+      if (q.right > q.left && q.bottom > q.top) rects.push(q);
     });
-    blocked = mergeRects(rects);
+    // Keep separate rectangles so narrow, genuine gaps remain available.
+    blocked = rects;
   }
 
   function pointIsClear(x, y, margin = 0) {
@@ -69,17 +51,21 @@
 
   function placeMobileIcons() {
     if (!mobile()) return;
-    icons = [];
-    const size = width <= 430 ? 17 : 19;
-    // One small icon on narrow phones; up to two on larger phones/tablets.
-    const wanted = width <= 390 ? 1 : 2;
-    let attempts = 0;
-    while (icons.length < wanted && attempts++ < 140) {
-      const x = random(22, Math.max(23, width - 22));
-      const y = random(24, Math.max(25, height - 24));
-      if (!pointIsClear(x, y, size * 1.05)) continue;
-      if (icons.some(icon => Math.hypot(icon.x - x, icon.y - y) < size * 2.4)) continue;
-      icons.push({ x, y, kind: iconKinds[(Math.floor(y / Math.max(1, height / 4)) + icons.length) % iconKinds.length], phase: random(0, 6.28), size });
+    // Deterministic candidates; never paint icons over text or controls.
+    const size = width <= 430 ? 21 : 25;
+    const wanted = width <= 430 ? 1 : 2;
+    icons = icons.filter(icon => pointIsClear(icon.x, icon.y, icon.size * .75 + 3));
+    const candidates = [];
+    for (let y = 34; y < height - 25; y += 30) {
+      for (const fraction of [.5, .22, .78, .1, .9]) {
+        candidates.push({ x: width * fraction, y });
+      }
+    }
+    for (const p of candidates) {
+      if (icons.length >= wanted) break;
+      if (!pointIsClear(p.x, p.y, size * .75 + 3)) continue;
+      if (icons.some(icon => Math.hypot(icon.x - p.x, icon.y - p.y) < 90)) continue;
+      icons.push({ ...p, kind: iconKinds[Math.floor(p.y / 90) % iconKinds.length], phase: p.y * .01, size });
     }
   }
 
@@ -115,45 +101,40 @@
   }
 
   function buildMobile() {
-    // Separate lightweight mobile preset: substantially fewer paths/symbols,
-    // finer strokes and short traces placed only where the page has breathing room.
-    const stepX = width <= 430 ? 285 : 310, stepY = 285;
-    const cols = Math.max(1, Math.ceil(width / stepX)), rows = Math.max(2, Math.ceil(height / stepY));
-    for (let row = 0; row <= rows; row++) {
-      const y = row * stepY + random(-10, 10);
-      for (let col = 0; col <= cols; col++) {
-        if (Math.random() > .42) continue;
-        const x = col * stepX + random(-12, 12), dir = Math.random() < .5 ? 1 : -1;
-        const run = random(38, 68), diagonal = random(15, 27), endX = x + dir * (run + diagonal);
-        addCircuit([[x, y], [x + dir * run, y], [endX, y + diagonal]], Math.random(), random(.045, .075), Math.random() < .05 ? 'charcoal' : 'black');
-        nodes.push({ x, y, terminal: Math.random() < .3 }, { x: endX, y: y + diagonal, terminal: Math.random() < .34 });
-        if (Math.random() < .24) {
-          const bx = x + dir * random(12, 35), dy = random(14, 23), up = Math.random() < .5 ? -1 : 1;
-          addCircuit([[bx, y], [bx + dir * dy, y + up * dy]], Math.random(), random(.04, .065), 'black');
-          nodes.push({ x: bx, y, terminal: Math.random() < .35 });
-        }
+    // Short 45-degree traces on alternating edges plus a few gap accents.
+    const spacing = width <= 430 ? 150 : 170;
+    for (let row = 0; row * spacing < height + 50; row++) {
+      for (let side = 0; side < 2; side++) {
+        const y = 20 + row * spacing + side * spacing * .48;
+        if (y > height + 12) continue;
+        const x = side ? width - 2 : 2, dir = side ? -1 : 1;
+        const run = row % 2 ? 9 : 13, diagonal = 8;
+        const endX = x + dir * (run + diagonal + 12);
+        addCircuit([[x, y], [x + dir * run, y], [x + dir * (run + diagonal), y + diagonal], [endX, y + diagonal]], (row * .31 + side * .49) % 1, .16 + row % 3 * .025);
+        nodes.push({ x, y, terminal: false }, { x: endX, y: y + diagonal, terminal: true });
       }
     }
-    const labelCount = Math.max(4, Math.round((width / 48) * .4));
-    for (let i = 0; i < labelCount; i++) labels.push({ x: random(14, width - 14), y: random(0, height), text: symbols[i % symbols.length], phase: random(0, 6.28) });
+    // Interior traces can appear only in open spaces after masking.
+    for (let y = 110, i = 0; y < height - 20; y += 230, i++) {
+      const x = width * (i % 2 ? .58 : .22);
+      addCircuit([[x, y], [x + 24, y], [x + 36, y + 12], [x + 60, y + 12]], (i * .37) % 1, .11);
+      nodes.push({ x: x + 60, y: y + 12, terminal: true });
+    }
+    for (let i = 0; i < 5; i++) labels.push({ x: width * [.08,.30,.72,.92,.5][i], y: height * (i + .5) / 5, text: symbols[i % symbols.length], phase: i });
     updateBlockedAreas();
     placeMobileIcons();
   }
 
   function resize() {
-    width = innerWidth; height = innerHeight;
+    if (mobile()) {
+      const r = canvas.getBoundingClientRect();
+      width = r.width || innerWidth; height = r.height || innerHeight;
+    } else { width = innerWidth; height = innerHeight; }
     dpr = Math.min(devicePixelRatio || 1, mobile() ? 1.25 : 1.5);
     canvas.width = Math.round(width * dpr); canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     circuits = []; nodes = []; labels = []; icons = [];
     if (mobile()) buildMobile(); else { blocked = []; buildDesktop(); }
-  }
-
-  function clipMobileContent() {
-    if (!mobile() || !blocked.length) return;
-    ctx.beginPath(); ctx.rect(0, 0, width, height);
-    blocked.forEach(r => ctx.rect(r.left, r.top, r.right - r.left, r.bottom - r.top));
-    ctx.clip('evenodd');
   }
 
   function drawNode(node) {
@@ -179,15 +160,15 @@
     while (index < path.segments.length - 1 && remaining > path.segments[index]) remaining -= path.segments[index++];
     const a = path.points[index], b = path.points[index + 1], fraction = remaining / (path.segments[index] || 1);
     const x = a[0] + (b[0] - a[0]) * fraction, y = a[1] + (b[1] - a[1]) * fraction;
-    const small = mobile(), radius = small ? 4 : 13;
+    const small = mobile(), radius = small ? 5 : 13;
     const glow = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    glow.addColorStop(0, small ? 'rgba(0,102,255,.14)' : 'rgba(0,102,255,.55)');
+    glow.addColorStop(0, small ? 'rgba(0,102,255,.26)' : 'rgba(0,102,255,.55)');
     glow.addColorStop(1, 'rgba(0,102,255,0)');
     ctx.fillStyle = glow; ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
     const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
     ctx.save(); ctx.translate(x, y); ctx.rotate(angle); ctx.beginPath();
     ctx.moveTo(small ? -3 : -12, 0); ctx.lineTo(small ? 1.5 : 3, 0);
-    ctx.strokeStyle = small ? 'rgba(0,102,255,.36)' : 'rgba(0,102,255,.9)';
+    ctx.strokeStyle = small ? 'rgba(0,102,255,.65)' : 'rgba(0,102,255,.9)';
     ctx.lineWidth = small ? .9 : 2.1; ctx.lineCap = 'round'; ctx.stroke();
     ctx.beginPath(); ctx.arc(small ? 1.5 : 3, 0, small ? .8 : 1.6, 0, Math.PI * 2); ctx.fillStyle = '#0066FF'; ctx.fill(); ctx.restore();
   }
@@ -226,19 +207,22 @@
     if (ms - last < fpsGate) return;
     last = ms; const time = ms / 1000;
     ctx.clearRect(0, 0, width, height);
-    ctx.save(); clipMobileContent();
+    if (mobile()) { updateBlockedAreas(); placeMobileIcons(); }
+    ctx.save();
     circuits.forEach(path => drawCircuit(path, time));
     nodes.forEach(drawNode);
     ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
     labels.forEach(label => {
       const y = ((label.y - time * (mobile() ? 3 : 5) + height) % height + height) % height;
-      if (mobile() && !pointIsClear(label.x, y, 10)) return;
+      if (mobile() && !pointIsClear(label.x, y, 22)) return;
       ctx.font = `${mobile() ? 10 : 16}px ui-monospace,SFMono-Regular,Menlo,monospace`;
-      ctx.fillStyle = mobile() ? 'rgba(17,17,17,.24)' : (label.x > width * .28 && label.x < width * .72 ? 'rgba(17,17,17,.22)' : 'rgba(17,17,17,.48)');
+      ctx.fillStyle = mobile() ? 'rgba(17,17,17,.38)' : (label.x > width * .28 && label.x < width * .72 ? 'rgba(17,17,17,.22)' : 'rgba(17,17,17,.48)');
       ctx.fillText(label.text, label.x, y);
     });
     icons.forEach(icon => { if (!mobile() || pointIsClear(icon.x, icon.y, icon.size * .7)) drawIcon(icon, time); });
     ctx.restore();
+    // Clear all pixels over protected regions, including pulse glows and icons.
+    if (mobile()) blocked.forEach(r => ctx.clearRect(r.left, r.top, r.right - r.left, r.bottom - r.top));
   }
 
   function sync() {
@@ -248,14 +232,8 @@
     else if (width && height) ctx.clearRect(0, 0, width, height);
   }
 
-  function onScroll() {
-    if (!mobile() || maskUpdate) return;
-    maskUpdate = requestAnimationFrame(() => { maskUpdate = 0; updateBlockedAreas(); });
-  }
-
   resize(); sync();
   addEventListener('resize', resize, { passive: true });
-  addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('visibilitychange', sync);
   motion.addEventListener('change', sync);
   mobileQuery.addEventListener('change', resize);
